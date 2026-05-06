@@ -1,0 +1,166 @@
+// =========================
+// FULL-STACK CAR SEARCH APP
+// Frontend (React) + Backend (Node/Express) + Database (SQLite via Prisma)
+// =========================
+
+// ---------- 1) BACKEND SETUP ----------
+// Run these commands in a new folder:
+// npm init -y
+// npm install express cors prisma @prisma/client
+// npx prisma init
+
+// ---------- 2) PRISMA SCHEMA (prisma/schema.prisma) ----------
+// Replace contents with:
+
+/*
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Car {
+  id      Int    @id @default(autoincrement())
+  make    String
+  model   String
+  trim    String
+  year    Int
+  price   Int
+}
+*/
+
+// Then run:
+// npx prisma migrate dev --name init
+
+// ---------- 3) SEED DATABASE (optional) ----------
+// Create prisma/seed.js:
+
+/*
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
+
+async function main() {
+  await prisma.car.createMany({
+    data: [
+      { make: "Toyota", model: "Camry", trim: "SE", year: 2022, price: 26000 },
+      { make: "Toyota", model: "Camry", trim: "LE", year: 2021, price: 24000 },
+      { make: "BMW", model: "X5", trim: "M Sport", year: 2023, price: 62000 },
+      { make: "Honda", model: "Civic", trim: "EX", year: 2022, price: 23000 },
+      { make: "Tesla", model: "Model 3", trim: "Long Range", year: 2023, price: 45000 }
+    ]
+  });
+}
+
+main().finally(() => prisma.$disconnect());
+*/
+
+// Run seed:
+// node prisma/seed.js
+
+// ---------- 4) EXPRESS API (server.js) ----------
+
+/*
+const express = require('express');
+const cors = require('cors');
+const { PrismaClient } = require('@prisma/client');
+
+const app = express();
+const prisma = new PrismaClient();
+
+app.use(cors());
+app.use(express.json());
+
+// GET /cars with filters
+app.get('/cars', async (req, res) => {
+  const { make, model, minPrice, maxPrice } = req.query;
+
+  const cars = await prisma.car.findMany({
+    where: {
+      AND: [
+        make ? { make } : {},
+        model ? { model } : {},
+        minPrice ? { price: { gte: parseInt(minPrice) } } : {},
+        maxPrice ? { price: { lte: parseInt(maxPrice) } } : {}
+      ]
+    }
+  });
+
+  res.json(cars);
+});
+
+app.listen(3001, () => console.log('API running on http://localhost:3001'));
+*/
+
+// Run backend:
+// node server.js
+
+// ---------- 5) FRONTEND (React) ----------
+
+import { useState } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+
+export default function CarSearchApp() {
+  const [filters, setFilters] = useState({
+    make: "",
+    model: "",
+    minPrice: "",
+    maxPrice: ""
+  });
+
+  const [results, setResults] = useState([]);
+
+  const handleChange = (e) => {
+    setFilters({ ...filters, [e.target.name]: e.target.value });
+  };
+
+  const searchCars = async () => {
+    const query = new URLSearchParams(filters).toString();
+    const res = await fetch(`http://localhost:3001/cars?${query}`);
+    const data = await res.json();
+    setResults(data);
+  };
+
+  return (
+    <div className="p-6 grid gap-6">
+      <h1 className="text-2xl font-bold">Car Search Engine</h1>
+
+      <div className="grid grid-cols-2 gap-4">
+        <input name="make" placeholder="Make" onChange={handleChange} className="border p-2 rounded" />
+        <input name="model" placeholder="Model" onChange={handleChange} className="border p-2 rounded" />
+        <input name="minPrice" type="number" placeholder="Min Price" onChange={handleChange} className="border p-2 rounded" />
+        <input name="maxPrice" type="number" placeholder="Max Price" onChange={handleChange} className="border p-2 rounded" />
+      </div>
+
+      <Button onClick={searchCars}>Search</Button>
+
+      <div className="grid md:grid-cols-2 gap-4">
+        {results.map((car) => (
+          <Card key={car.id}>
+            <CardContent className="p-4">
+              <h2 className="text-lg font-semibold">{car.year} {car.make} {car.model}</h2>
+              <p>Trim: {car.trim}</p>
+              <p>Price: ${car.price}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- DONE ----------
+// You now have:
+// ✔ Database (SQLite via Prisma)
+// ✔ API (Express)
+// ✔ Frontend (React)
+// ✔ Filtering system
+
+// Next upgrades:
+// - Add dropdowns (make → model → trim)
+// - Deploy backend (Render / Railway)
+// - Deploy frontend (Vercel)
+// - Connect real car APIs
